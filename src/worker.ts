@@ -2,7 +2,8 @@
 // streams per-generation results back. The UI thread never blocks.
 
 import { runKEigenvalue } from "./keff.js";
-import { testInfiniteMedium, testLeakageTrend, testControl } from "./suite.js";
+import { runPointKinetics } from "./kinetics.js";
+import { testInfiniteMedium, testLeakageTrend, testControl, testPointKinetics } from "./suite.js";
 import type { ToWorker, FromWorker } from "./protocol.js";
 
 // In a dedicated worker `postMessage` is a global; declare it for the type checker.
@@ -11,10 +12,28 @@ declare function postMessage(message: unknown, transfer?: Transferable[]): void;
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const msg = e.data;
 
+  if (msg.type === "kinetics") {
+    // Point-kinetics transient: deterministic RK4, near-instant, but it still
+    // runs here so the UI thread never does physics.
+    const r = runPointKinetics(msg.cfg);
+    const km: FromWorker = {
+      type: "kineticsResult",
+      t: r.t,
+      n: r.n,
+      dtUsed: r.dtUsed,
+      termination: r.termination,
+      omega: r.omega,
+      rhoTotal: msg.cfg.rho,
+      runtimeMs: r.runtimeMs,
+    };
+    postMessage(km, [r.t.buffer, r.n.buffer]);
+    return;
+  }
+
   if (msg.type === "validate") {
-    // Run the three benchmark tests, streaming each result as it finishes.
+    // Run the benchmark tests, streaming each result as it finishes.
     let allPass = true;
-    for (const test of [testInfiniteMedium, testLeakageTrend, testControl]) {
+    for (const test of [testInfiniteMedium, testLeakageTrend, testControl, testPointKinetics]) {
       const result = test();
       allPass = allPass && result.pass;
       const m: FromWorker = { type: "suiteTest", result };

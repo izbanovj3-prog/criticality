@@ -85,6 +85,10 @@
       .ro b.k { color: var(--amber); }
       .status { margin-top: 12px; color: var(--muted); font-size: 12px; }
       hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+      .hidden { display: none !important; }
+      .kinbar { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+      .kinbar input { width: 76px; }
+      button#runKin { border-color: var(--amber); color: var(--amber); }
 
       #suite .test { border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; margin-bottom: 8px; }
       #suite .test .head { display: flex; align-items: center; gap: 8px; }
@@ -122,6 +126,11 @@
             <option value="infinite">Infinite medium</option>
             <option value="control">Control rod inserted</option>
           </select>
+          <label>mode</label>
+          <select id="mode">
+            <option value="static">Static (k_eff)</option>
+            <option value="transient">Transient (kinetics)</option>
+          </select>
         </div>
         <canvas id="editor" width="360" height="360"></canvas>
         <div class="edges" id="edges"></div>
@@ -147,6 +156,24 @@
           <div class="ro"><span>k_eff (mean ± SE)</span><b class="k" id="readK">—</b></div>
         </div>
         <div class="status" id="readStatus">ready</div>
+        <div id="kinPanel" class="hidden">
+          <hr />
+          <h2>Transient — point kinetics n(t)/n₀ (0-D)</h2>
+          <div class="kinbar">
+            <div class="field"><label>Δρ step (pcm)</label><input id="inDrho" type="number" value="100" step="50" /></div>
+            <div class="field"><label>time (s)</label><input id="inKinTime" type="number" value="60" min="1" /></div>
+            <div class="field"><label>dt (ms)</label><input id="inKinDt" type="number" value="1" min="0.01" step="0.5" /></div>
+            <button id="runKin" disabled>▶ Transient</button>
+          </div>
+          <canvas id="kinPlot" width="360" height="240"></canvas>
+          <div class="readouts">
+            <div class="ro"><span>ρ base (from k_eff)</span><b id="readRhoBase">—</b></div>
+            <div class="ro"><span>ρ total</span><b id="readRhoTot">—</b></div>
+            <div class="ro"><span>stable period</span><b id="readPeriod">—</b></div>
+            <div class="ro"><span>n(t_end)/n₀</span><b id="readNend">—</b></div>
+          </div>
+          <div class="status" id="kinStatus">run Static first to compute k_eff</div>
+        </div>
         <hr />
         <button id="validate">⤳ Run validation suite</button>
         <div id="suite"></div>
