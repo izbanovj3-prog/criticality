@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "criticality",
+      "runtimeExecutable": "cmd.exe",
+      "runtimeArgs": [
+        "/c",
+        "set PATH=C:\\Users\\User\\Desktop\\Obsidian\\.tools\\node-v22.14.0-win-x64;%PATH% && cd /d C:\\Users\\User\\Desktop\\CRITICALITY && npm run dev"
+      ],
+      "port": 5173
+    }
+  ]
+}

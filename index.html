@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CRITICALITY — 2D Monte Carlo neutron transport</title>
+    <style>
+      :root {
+        --graphite: #0e1116;
+        --panel: #161b22;
+        --panel2: #1b212b;
+        --border: #243140;
+        --cherenkov: #3fd0ff;
+        --amber: #ffb300;
+        --text: #c9d4e0;
+        --muted: #6b7c8f;
+        --pass: #4fd18b;
+        --fail: #ff6b6b;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background: var(--graphite);
+        color: var(--text);
+        font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        padding: 16px;
+      }
+      h1 { font-size: 14px; letter-spacing: 2px; font-weight: 600; margin: 0 0 12px; }
+      h1 b { color: var(--cherenkov); }
+      h1 small { color: var(--muted); letter-spacing: 0; font-weight: 400; }
+      .bar {
+        display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;
+      }
+      .field { display: flex; flex-direction: column; gap: 4px; }
+      .field label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+      input, select {
+        background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+        border-radius: 5px; padding: 6px 8px; font: inherit; width: 92px;
+      }
+      select { width: auto; }
+      .spacer { flex: 1; }
+      button {
+        background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+        border-radius: 5px; padding: 8px 16px; font: inherit; cursor: pointer;
+      }
+      button#run { border-color: var(--cherenkov); color: var(--cherenkov); }
+      button#stop { border-color: var(--amber); color: var(--amber); }
+      button:disabled { opacity: 0.4; cursor: default; }
+      .grid3 { display: grid; grid-template-columns: 380px 1fr 1fr; gap: 14px; align-items: start; }
+      @media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr; } }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+      .card h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
+      canvas { width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; background: var(--graphite); display: block; }
+      #plot { image-rendering: auto; }
+
+      .palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+      .swatch {
+        display: flex; flex-direction: column; align-items: center; gap: 4px;
+        padding: 6px 2px; border: 1px solid var(--border); border-radius: 5px;
+        cursor: pointer; background: var(--panel2); font-size: 10px;
+      }
+      .swatch .chip { width: 100%; height: 16px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.12); }
+      .swatch.active { border-color: var(--cherenkov); box-shadow: 0 0 0 1px var(--cherenkov); }
+      .swatch span { color: var(--muted); }
+      .swatch.active span { color: var(--text); }
+
+      .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+      .row label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+      .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+      .edges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+      .edge { padding: 6px 4px; font-size: 11px; text-align: center; }
+      .edge.refl { border-color: var(--cherenkov); color: var(--cherenkov); }
+      .edge.vac { border-color: var(--muted); color: var(--muted); }
+
+      .legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 10px; color: var(--muted); }
+      .legend .bar2 { height: 8px; width: 140px; border-radius: 4px;
+        background: linear-gradient(90deg, #0e1116, #14345c, #3fd0ff, #ffb300, #fff4d6); }
+      .readouts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }
+      .ro { display: flex; flex-direction: column; gap: 2px; }
+      .ro span { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+      .ro b { font-size: 15px; font-weight: 600; }
+      .ro b.k { color: var(--amber); }
+      .status { margin-top: 12px; color: var(--muted); font-size: 12px; }
+      hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+      #suite .test { border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; margin-bottom: 8px; }
+      #suite .test .head { display: flex; align-items: center; gap: 8px; }
+      #suite .tag { font-weight: 700; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+      #suite .tag.pass { background: rgba(79,209,139,0.15); color: var(--pass); }
+      #suite .tag.fail { background: rgba(255,107,107,0.15); color: var(--fail); }
+      #suite .name { color: var(--text); }
+      #suite .summary { color: var(--muted); font-size: 11px; margin: 4px 0 0; }
+      #suite pre { margin: 6px 0 0; color: var(--muted); font-size: 11px; white-space: pre-wrap; line-height: 1.45; }
+    </style>
+  </head>
+  <body>
+    <h1><b>CRITICALITY</b> &nbsp;<small>2D one-group Monte Carlo neutron transport · k-eigenvalue · delta-tracking</small></h1>
+
+    <div class="bar">
+      <div class="field"><label>N / gen</label><input id="inN" type="number" value="5000" min="100" step="500" /></div>
+      <div class="field"><label>inactive</label><input id="inInactive" type="number" value="30" min="0" /></div>
+      <div class="field"><label>active</label><input id="inActive" type="number" value="120" min="1" /></div>
+      <div class="field"><label>seed</label><input id="inSeed" type="number" value="12345" min="1" /></div>
+      <div class="spacer"></div>
+      <button id="run">▶ Run</button>
+      <button id="stop" disabled>■ Stop</button>
+    </div>
+
+    <div class="grid3">
+      <!-- LEFT: geometry editor -->
+      <div class="card">
+        <h2>Geometry — paint to edit</h2>
+        <div class="palette" id="palette"></div>
+        <div class="row">
+          <label>preset</label>
+          <select id="preset">
+            <option value="reflected">Reflected core</option>
+            <option value="bare">Bare core (leaky)</option>
+            <option value="infinite">Infinite medium</option>
+            <option value="control">Control rod inserted</option>
+          </select>
+        </div>
+        <canvas id="editor" width="360" height="360"></canvas>
+        <div class="edges" id="edges"></div>
+        <div class="hint">Click / drag to paint the selected material. Toggle each edge between reflective and vacuum.</div>
+      </div>
+
+      <!-- CENTER: flux heatmap + neutron count -->
+      <div class="card">
+        <h2>Flux heatmap (track-length estimator)</h2>
+        <canvas id="heat" width="360" height="360"></canvas>
+        <div class="legend"><span>low</span><div class="bar2"></div><span>high</span></div>
+        <div class="readouts">
+          <div class="ro"><span>generation</span><b id="readGen">—</b></div>
+          <div class="ro"><span>neutrons (start → banked)</span><b id="readPop">—</b></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: convergence + validation -->
+      <div class="card">
+        <h2>k_eff convergence — running mean ± std error</h2>
+        <canvas id="plot" width="360" height="240"></canvas>
+        <div class="readouts">
+          <div class="ro"><span>k_eff (mean ± SE)</span><b class="k" id="readK">—</b></div>
+        </div>
+        <div class="status" id="readStatus">ready</div>
+        <hr />
+        <button id="validate">⤳ Run validation suite</button>
+        <div id="suite"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
