@@ -6,6 +6,7 @@
   "description": "2D one-group Monte Carlo neutron transport (k-eigenvalue) — browser MVP",
   "scripts": {
     "validate": "tsx src/validate.ts",
+    "typecheck": "tsc --noEmit",
     "bench": "tsx src/bench/step3.ts",
     "report": "tsx src/bench/report.ts",
     "dev": "vite",
@@ -13,6 +14,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^26.1.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"

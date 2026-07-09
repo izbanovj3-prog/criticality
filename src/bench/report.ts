@@ -6,7 +6,7 @@
 // writes a citable markdown report. Deterministic seeds -> reproducible numbers.
 
 import { writeFileSync, mkdirSync } from "node:fs";
-import { Sigma_a, Sigma_t, kInf } from "../materials.js";
+import { Sigma_t, kInf } from "../materials.js";
 import { runKEig, secondariesPerCollision, meanFreePath } from "./onegroup.js";
 import type { Geometry } from "./onegroup.js";
 import { BENCHMARKS } from "./benchmarks.js";
