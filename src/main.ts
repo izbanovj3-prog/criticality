@@ -4,7 +4,7 @@
 import type { Grid, Edges, BoundaryType } from "./geometry.js";
 import type { Material } from "./materials.js";
 import { kInf } from "./materials.js";
-import { U235_THERMAL_1G, betaTotal, reactivityFromK } from "./kinetics.js";
+import { U235_THERMAL_6G, betaTotal, reactivityFromK } from "./kinetics.js";
 import type { ToWorker, FromWorker, WireConfig } from "./protocol.js";
 import type { TestResult } from "./suite.js";
 
@@ -608,7 +608,7 @@ function resetDiagnostics() {
 // invalidate the stored k so the transient can't silently use a stale value.
 let lastStaticK: number | null = null;
 let kinData: { t: Float64Array; n: Float64Array } | null = null;
-const KIN_BETA = betaTotal(U235_THERMAL_1G);
+const KIN_BETA = betaTotal(U235_THERMAL_6G);
 
 function fmtRho(rho: number): string {
   return `${(rho * 1e5).toFixed(0)} pcm (${(rho / KIN_BETA).toFixed(2)} $)`;
@@ -828,7 +828,7 @@ function startKinetics() {
   const msg: ToWorker = {
     type: "kinetics",
     cfg: {
-      params: U235_THERMAL_1G,
+      params: U235_THERMAL_6G,
       rho: rhoTot,
       simTime: clampFloat(elKinTime.value, 0.1, 3600, 60),
       dt: clampFloat(elKinDt.value, 0.01, 1000, 1) * 1e-3, // ms -> s

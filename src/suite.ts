@@ -5,7 +5,7 @@ import type { Material } from "./materials.js";
 import { kInf } from "./materials.js";
 import { uniformGrid, ALL_REFLECTIVE, ALL_VACUUM } from "./geometry.js";
 import { runKEigenvalue, runFreeRunning } from "./keff.js";
-import { runPointKinetics, inhourOmega, betaTotal, U235_THERMAL_1G } from "./kinetics.js";
+import { runPointKinetics, inhourOmega, betaTotal, collapseToOneGroup, U235_THERMAL_1G, U235_THERMAL_6G } from "./kinetics.js";
 
 export interface TestResult {
   name: string;
@@ -116,9 +116,26 @@ function nAt(t: Float64Array, n: Float64Array, tq: number): number {
 // Lambda/rho (~0.15 s) timescale. This is the direct check that delayed
 // neutrons actually hold the transient back rather than being cosmetic.
 export function testPointKinetics(): TestResult {
-  const p = U235_THERMAL_1G;
+  const p = U235_THERMAL_6G;
   const beta = betaTotal(p);
   const rows: string[] = [];
+
+  // (0) data integrity: the six-group set must carry the documented beta_total,
+  // and collapsing it back to one group must reproduce the one-group lambda_eff
+  // the model used before. This is what stops the delayed-neutron table from
+  // drifting unnoticed if someone edits it.
+  const col = collapseToOneGroup(p);
+  const lam1g = U235_THERMAL_1G.groups[0].lambda;
+  const betaOk = Math.abs(col.beta - 0.0065) < 1e-9;
+  const collapseErr = Math.abs(col.lambdaEff - lam1g) / lam1g;
+  const collapseOk = collapseErr < 0.005;
+  rows.push(
+    `data: ${p.groups.length} groups, β=${col.beta.toFixed(5)} (${betaOk ? "ok" : "WRONG"}); ` +
+      `collapse λ_eff=${col.lambdaEff.toFixed(5)} vs 1-group ${lam1g} (Δ ${(collapseErr * 100).toFixed(2)}%)`,
+  );
+  rows.push(
+    `      λ_i = ${p.groups.map((g) => g.lambda).join(", ")} s⁻¹  (T½ 55.7…0.23 s, Keepin U-235 thermal)`,
+  );
 
   // (a) critical equilibrium is a fixed point: rho = 0 -> n(t) stays at 1.
   const eq = runPointKinetics({ params: p, rho: 0, simTime: 10, dt: 1e-3 });
@@ -129,7 +146,12 @@ export function testPointKinetics(): TestResult {
   // (b) small step rho = 0.1*beta (= 0.1 $): prompt jump to ~beta/(beta-rho),
   // but NO prompt explosion (prompt-only growth would be e^(t/(Lambda/rho))).
   const rho = 0.1 * beta;
-  const r = runPointKinetics({ params: p, rho, simTime: 60, dt: 1e-4 });
+  // Simulated long enough to actually reach the asymptotic mode: with six groups
+  // the sub-dominant roots interlace the -lambda_i, so the slowest transient
+  // decays like exp(-lambda_1 t) with lambda_1 = 0.0124 s^-1 (a ~80 s time
+  // constant). Measuring the growth rate at 30-55 s — fine for the one-group
+  // collapse, which has no such mode — is still ~30 % contaminated here.
+  const r = runPointKinetics({ params: p, rho, simTime: 300, dt: 1e-4 });
   const jump = beta / (beta - rho); // prompt-jump approximation
   const promptEfold = p.Lambda / rho; // prompt-only e-folding time [s]
   const n1 = nAt(r.t, r.n, 1);
@@ -139,8 +161,9 @@ export function testPointKinetics(): TestResult {
       `prompt-only would be e^(1/${promptEfold.toFixed(3)}) ≈ ${Math.exp(1 / promptEfold).toExponential(1)})`,
   );
 
-  // (c) asymptotic growth rate must match the inhour-equation dominant root.
-  const w = Math.log(nAt(r.t, r.n, 55) / nAt(r.t, r.n, 30)) / 25;
+  // (c) asymptotic growth rate must match the inhour-equation dominant root,
+  // measured late enough that the exp(-lambda_1 t) transient has died away.
+  const w = Math.log(nAt(r.t, r.n, 300) / nAt(r.t, r.n, 250)) / 50;
   const wA = inhourOmega(p, rho);
   const wErr = Math.abs(w - wA) / wA;
   const omegaOk = wErr < 0.02;
@@ -152,11 +175,24 @@ export function testPointKinetics(): TestResult {
   const slowOk = ratio > 100;
   rows.push(`stable period ${period.toFixed(1)} s = ${ratio.toFixed(0)}× the prompt timescale ${promptEfold.toFixed(3)} s  (delayed dominate: ${slowOk ? "yes" : "NO"})`);
 
-  const pass = eqOk && promptOk && omegaOk && slowOk;
+  // (e) the short-lived groups must actually act: the 6-group response over the
+  // first seconds is faster than the 1-group collapse, which has no short-lived
+  // precursors. Same beta and same sum(beta_i/lambda_i), so this difference is
+  // purely the group structure — if it vanished, the extra groups would be inert.
+  const r1 = runPointKinetics({ params: U235_THERMAL_1G, rho, simTime: 60, dt: 1e-4 });
+  const n6_1s = nAt(r.t, r.n, 1);
+  const n1_1s = nAt(r1.t, r1.n, 1);
+  const structureOk = n6_1s > n1_1s;
+  rows.push(
+    `group structure: n(1 s) 6-group ${n6_1s.toFixed(4)} vs 1-group ${n1_1s.toFixed(4)} ` +
+      `(short-lived precursors respond first: ${structureOk ? "yes" : "NO"})`,
+  );
+
+  const pass = betaOk && collapseOk && eqOk && promptOk && omegaOk && slowOk && structureOk;
   return {
-    name: "Point kinetics (delayed-neutron response)",
+    name: "Point kinetics (6-group delayed neutrons)",
     pass,
-    summary: `rho=0.1β: period ${period.toFixed(0)} s (inhour ${(1 / wA).toFixed(0)} s), ${ratio.toFixed(0)}× slower than prompt`,
+    summary: `6 groups, β=0.0065; ρ=0.1β: period ${period.toFixed(0)} s (inhour ${(1 / wA).toFixed(0)} s), ${ratio.toFixed(0)}× slower than prompt`,
     rows,
   };
 }

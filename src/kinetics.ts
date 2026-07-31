@@ -8,15 +8,30 @@
 // n — neutron population (relative), C_i — delayed-neutron precursor
 // concentrations. Integrated with classical fixed-step RK4.
 //
-// Delayed-neutron data (U-235, thermal fission), collapsed to ONE effective
-// group; the integrator is group-count agnostic, so extending to Keepin's six
-// groups is purely a data change:
-//   beta_total = 0.0065
-//   lambda_eff = beta / sum_i(beta_i/lambda_i) ~= 0.0767 s^-1
-// Source: G. R. Keepin, "Physics of Nuclear Kinetics", Addison-Wesley (1965);
-// as tabulated in Duderstadt & Hamilton, "Nuclear Reactor Analysis", Wiley
-// (1976), Table 6-2. Lambda = 1.0e-4 s is a representative thermal-reactor
-// prompt-neutron generation time (Duderstadt & Hamilton, ch. 6).
+// Delayed-neutron data: U-235 thermal fission, SIX precursor groups (Keepin).
+// The integrator is group-count agnostic, so the one-group collapse below is
+// kept alongside as a cross-check rather than as the working model.
+// Lambda = 1.0e-4 s is a representative thermal-reactor prompt-neutron
+// generation time (Duderstadt & Hamilton, "Nuclear Reactor Analysis", ch. 6).
+//
+// Sources and how the numbers were checked:
+//   * G. R. Keepin, "Physics of Nuclear Kinetics", Addison-Wesley (1965), as
+//     tabulated in Duderstadt & Hamilton (1976), Table 6-2.
+//   * Independently cross-checked against "Delayed neutron characteristics for
+//     thermal fission of 235U", Tab. 1 of the CTU Prague delayed-neutron
+//     teaching module (EU Erasmus+ project material), which prints
+//     lambda_i = 0.0124, 0.0305, 0.111, 0.301, 1.14, 3.01 s^-1 and
+//     beta_i = 0.021, 0.140, 0.126, 0.252, 0.074, 0.027 % (total 0.640 %).
+//     Its relative abundances a_i agree with the classic Keepin set to <0.0013.
+//   * beta_i here are those relative abundances renormalized to the project's
+//     documented beta_total = 0.0065 (the source's own total is 0.0064; the
+//     difference is rounding in its printed percentages). Renormalizing keeps
+//     beta continuous with the already-verified one-group model instead of
+//     silently shifting it.
+//   * Consistency invariant: collapsing these six groups back to one gives
+//     lambda_eff = beta / sum_i(beta_i/lambda_i) = 0.0768 s^-1, within 0.17 %
+//     of the 0.0767 s^-1 the one-group model already used. Asserted in the
+//     validation suite so the data set cannot drift unnoticed.
 
 export interface DelayedGroup {
   beta: number; // delayed fraction of this precursor group
@@ -28,10 +43,41 @@ export interface KineticsParams {
   groups: DelayedGroup[];
 }
 
+// Six-group U-235 thermal data (the working model). beta_i = a_i * BETA_TOTAL
+// with a_i the Keepin relative abundances; see the header for provenance.
+export const BETA_TOTAL_U235 = 0.0065;
+
+export const U235_THERMAL_6G: KineticsParams = {
+  Lambda: 1.0e-4,
+  groups: [
+    { beta: 0.03281250 * BETA_TOTAL_U235, lambda: 0.0124 }, // T1/2 = 55.72 s
+    { beta: 0.21875000 * BETA_TOTAL_U235, lambda: 0.0305 }, // T1/2 = 22.72 s
+    { beta: 0.19687500 * BETA_TOTAL_U235, lambda: 0.111 }, //  T1/2 =  6.22 s
+    { beta: 0.39375000 * BETA_TOTAL_U235, lambda: 0.301 }, //  T1/2 =  2.30 s
+    { beta: 0.11562500 * BETA_TOTAL_U235, lambda: 1.14 }, //   T1/2 =  0.61 s
+    { beta: 0.04218750 * BETA_TOTAL_U235, lambda: 3.01 }, //   T1/2 =  0.23 s
+  ],
+};
+
+// One-group collapse, kept for the consistency cross-check (not the working
+// model): lambda_eff = beta / sum_i(beta_i/lambda_i) over the six groups above.
 export const U235_THERMAL_1G: KineticsParams = {
   Lambda: 1.0e-4,
-  groups: [{ beta: 0.0065, lambda: 0.0767 }],
+  groups: [{ beta: BETA_TOTAL_U235, lambda: 0.0767 }],
 };
+
+// Collapse an arbitrary group set to a single effective group. Preserves
+// beta_total and sum(beta_i/lambda_i), the quantity that fixes the asymptotic
+// period for small reactivity.
+export function collapseToOneGroup(p: KineticsParams): { beta: number; lambdaEff: number } {
+  let b = 0;
+  let s = 0;
+  for (const g of p.groups) {
+    b += g.beta;
+    s += g.beta / g.lambda;
+  }
+  return { beta: b, lambdaEff: s > 0 ? b / s : NaN };
+}
 
 export function betaTotal(p: KineticsParams): number {
   let b = 0;

@@ -25,10 +25,13 @@ reproduced with a **worst-case reactivity bias of 57 pcm** and a mean bias of
 - Runs the entire Monte Carlo loop in a **Web Worker**, streaming per-generation
   results to the UI, which only renders. The UI never freezes.
 - Uses a deterministic seeded RNG (**mulberry32**), so every run is reproducible.
-- **Transient mode:** 0-D point kinetics (one delayed-neutron group, RK4) driven
-  by the static run's reactivity `ρ = (k_eff − 1)/k_eff` — plots `n(t)/n₀` for a
-  step reactivity insertion. Delayed-neutron data: Keepin (1965) / Duderstadt &
-  Hamilton (1976), Table 6-2.
+- **Transient mode:** 0-D point kinetics with **six delayed-neutron precursor
+  groups** (RK4), driven by the static run's reactivity `ρ = (k_eff − 1)/k_eff` —
+  plots `n(t)/n₀` for a step reactivity insertion. Delayed-neutron data: Keepin
+  (1965) for U-235 thermal fission, λᵢ = 0.0124…3.01 s⁻¹, β = 0.0065.
+- **Live diagnostics:** Shannon entropy of the fission source and the 1/√N decay
+  of σ(k_eff), both plotted live during a run rather than only in the offline
+  report.
 
 ## Physics (one energy group, constant macroscopic cross-sections)
 
@@ -59,7 +62,7 @@ self-consistency tests and print the actual numbers:
 | 1. Infinite medium | all-reflective single fuel `k_eff` == analytic `k_inf` within 3σ | `1.24900 ± 0.00134` vs `1.25000` (0.75σ) ✓ |
 | 2. Leakage trend | vacuum boundaries, `k_eff` rises monotonically toward `k_inf` with size, staying below it | `0.428 → 1.187` over L=4…40, monotone ✓ |
 | 3. Control | free-running (no renorm): `k<1` dies out, `k>1` grows | k=0.80 → extinct; k=1.25 → ×103 growth ✓ |
-| 4. Point kinetics | small step ρ=0.1β: growth rate must equal the inhour-equation root (delayed neutrons govern), not the prompt `Λ/ρ` scale | ω matches inhour to 0.00%; period 117.5 s = 764× prompt ✓ |
+| 4. Point kinetics (6-group) | data integrity (β, one-group collapse), and for a small step ρ=0.1β the growth rate must equal the inhour-equation root (delayed neutrons govern), not the prompt `Λ/ρ` scale | collapse λ_eff 0.07683 vs 0.0767 (Δ 0.17%); ω matches inhour to 0.01%; period 98.6 s = 641× prompt ✓ |
 
 The headless runner and the browser button share `src/suite.ts`, so they report
 identical numbers.
@@ -119,7 +122,7 @@ and its SVG figures from scratch; seeds are fixed, so the numbers are reproducib
 - `src/geometry.ts` — 2D material grid, per-edge boundaries, majorant.
 - `src/transport.ts` — delta-tracking single-neutron transport + track-length tally.
 - `src/keff.ts` — power iteration (`runKEigenvalue`) and free-running mode (`runFreeRunning`).
-- `src/kinetics.ts` — 0-D point kinetics (RK4) + inhour-equation root.
+- `src/kinetics.ts` — 0-D point kinetics, six delayed groups (RK4) + inhour-equation root.
 - `src/suite.ts` — the four self-test results, shared by console and browser.
 
 **Browser app**
