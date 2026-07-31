@@ -4,7 +4,7 @@
 // then average k over the active generations.
 
 import type { Grid } from "./geometry.js";
-import { majorant } from "./geometry.js";
+import { majorant, clampCell } from "./geometry.js";
 import type { Site } from "./transport.js";
 import { transportNeutron } from "./transport.js";
 import { mulberry32 } from "./rng.js";
@@ -18,7 +18,36 @@ export interface GenInfo {
   produced: number; // fission neutrons banked this generation
   kMean: number; // running mean k over active generations so far (NaN if none)
   kStdErr: number; // running standard error over active generations so far
+  entropy: number; // Shannon entropy of THIS generation's fission source [bits]
+  entropyMax: number; // log2(mesh bins) — entropy of a perfectly uniform source
   flux: Float64Array; // live (un-normalized) track-length tally — caller snapshots
+}
+
+// Shannon entropy H = -sum p_i log2(p_i) of the fission-source spatial
+// distribution over a coarse bins x bins mesh. Standard OpenMC/MCNP source-
+// convergence diagnostic: H climbs from a localized source and plateaus once the
+// fundamental mode is reached, which is what justifies the inactive-generation
+// count. Purely a READ of the source bank — it draws no random numbers, so
+// enabling it cannot perturb the transport results.
+export function sourceEntropy(g: Grid, bank: Site[], bins: number): number {
+  if (bank.length === 0) return 0;
+  const W = g.nx * g.dx;
+  const H = g.ny * g.dy;
+  const counts = new Float64Array(bins * bins);
+  for (const s of bank) {
+    const ix = clampCell(Math.floor((s.x / W) * bins), bins);
+    const iy = clampCell(Math.floor((s.y / H) * bins), bins);
+    counts[iy * bins + ix]++;
+  }
+  const total = bank.length;
+  let h = 0;
+  for (const c of counts) {
+    if (c > 0) {
+      const p = c / total;
+      h -= p * Math.log2(p);
+    }
+  }
+  return h;
 }
 
 export interface KConfig {
@@ -26,6 +55,7 @@ export interface KConfig {
   inactive: number; // discarded generations (converge spatial source)
   active: number; // tallied generations
   seed: number;
+  entropyBins?: number; // coarse mesh side for the source-entropy diagnostic (default 8)
   // Optional live hook, called once per generation (used by the Web Worker).
   // Not cloneable across postMessage, so omit it when sending KConfig to a worker.
   onGeneration?: (info: GenInfo) => void;
@@ -123,6 +153,8 @@ export function runKEigenvalue(g: Grid, cfg: KConfig): KResult {
     }
 
     if (cfg.onGeneration) {
+      // Entropy of the source that STARTED this generation (bank, pre-transport).
+      const bins = cfg.entropyBins ?? 8;
       cfg.onGeneration({
         gen,
         isActive,
@@ -131,6 +163,8 @@ export function runKEigenvalue(g: Grid, cfg: KConfig): KResult {
         produced: next.length,
         kMean: kActive.length ? mean(kActive) : NaN,
         kStdErr: kActive.length >= 2 ? stderr(kActive) : 0,
+        entropy: sourceEntropy(g, bank, bins),
+        entropyMax: Math.log2(bins * bins),
         flux,
       });
     }

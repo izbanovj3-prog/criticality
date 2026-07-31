@@ -24,6 +24,8 @@ export type FromWorker =
       produced: number; // fission neutrons banked this generation
       kMean: number;
       kStdErr: number;
+      entropy: number; // Shannon entropy of this generation's fission source [bits]
+      entropyMax: number; // log2(mesh bins)
       inactive: number;
       active: number;
     }

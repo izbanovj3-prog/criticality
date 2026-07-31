@@ -61,6 +61,8 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
         produced: info.produced,
         kMean: info.kMean,
         kStdErr: info.kStdErr,
+        entropy: info.entropy,
+        entropyMax: info.entropyMax,
         inactive: cfg.inactive,
         active: cfg.active,
       };

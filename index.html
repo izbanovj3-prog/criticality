@@ -86,6 +86,11 @@
       .status { margin-top: 12px; color: var(--muted); font-size: 12px; }
       hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
       .hidden { display: none !important; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+      @media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+      .diag { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: var(--muted); }
+      .diag b { color: var(--text); font-weight: 600; }
+      .note { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.5; }
       .kinbar { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
       .kinbar input { width: 76px; }
       button#runKin { border-color: var(--amber); color: var(--amber); }
@@ -177,6 +182,49 @@
         <hr />
         <button id="validate">⤳ Run validation suite</button>
         <div id="suite"></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <!-- Shannon entropy of the fission source, live -->
+      <div class="card">
+        <h2>Source convergence — Shannon entropy (live)</h2>
+        <canvas id="entPlot" width="560" height="240"></canvas>
+        <div class="diag">
+          <span>H = <b id="readH">—</b></span>
+          <span>plateau <b id="readHplateau">—</b></span>
+          <span>H_max <b id="readHmax">—</b></span>
+          <span>converged by gen <b id="readHsettle">—</b></span>
+        </div>
+        <div class="note">
+          H = −Σ pᵢ log₂ pᵢ of the fission-site distribution on an 8×8 mesh. It climbs
+          from the initial source and plateaus once the fundamental mode is reached —
+          that plateau is what justifies the inactive-generation count. The plateau sits
+          below H_max because the true mode is peaked, not uniform.
+        </div>
+      </div>
+
+      <!-- 1/sqrt(N) convergence of the k_eff uncertainty, live -->
+      <div class="card">
+        <h2>Statistical convergence — σ(k_eff) vs active generations (log–log)</h2>
+        <canvas id="convPlot" width="560" height="240"></canvas>
+        <div class="diag">
+          <span>σ now <b id="readSigma">—</b></span>
+          <span>fitted slope <b id="readSlope">—</b></span>
+          <span>ideal <b>−0.500</b></span>
+          <span>histories <b id="readHist">—</b></span>
+        </div>
+        <div class="note">
+          Running standard error of the mean k_eff against the number of active
+          generations m, on log–log axes; grey dashed line is the ideal −1/2 slope.
+          σ = s/√m only follows that law once the per-generation spread s has itself
+          converged — early active generations still carry correlation with the initial
+          source, so σ falls slightly slower than 1/√m there. The fit therefore uses a
+          fixed asymptotic window (the most recent half of the points, floor m = 10),
+          shown as the blue line and marked by the vertical tick; the window in use is
+          printed next to the slope. The independent-run measurement in
+          <code>verification/REPORT.md</code> (separate runs at different N) gives −0.488.
+        </div>
       </div>
     </div>
 
