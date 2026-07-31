@@ -1,12 +1,17 @@
 # CRITICALITY
 
-A scientifically correct **2D one-energy-group Monte Carlo neutron transport**
+A scientifically correct **one-energy-group Monte Carlo neutron transport**
 simulator that runs in the browser and computes **k-effective** for a painted
 reactor geometry. The physics is real — delta-tracking transport with
-k-eigenvalue power iteration — and validated against analytic benchmarks. No
-shaders, no fake fields.
+k-eigenvalue power iteration. No shaders, no fake fields.
 
-![graphite / cherenkov-blue / amber instrument UI]()
+**Verified against published analytic criticality benchmarks** (Sood, Forster &
+Parsons, LA-13511-MS): five bare slab / infinite-cylinder Pu-239 and U-235 cases
+reproduced with a **worst-case reactivity bias of 57 pcm** and a mean bias of
+−11 ± 24 pcm — statistically indistinguishable from zero. See
+[`verification/REPORT.md`](verification/REPORT.md).
+
+🌐 **Live demo:** https://izbanovj3-prog.github.io/criticality/
 
 ## What it does
 
@@ -44,10 +49,10 @@ Vacuum edges leak (kill); reflective edges mirror the normal direction component
 
 The analytic infinite-medium benchmark is `k_inf = ν·Σf / Σa`.
 
-## Validation suite
+## Self-test suite (in-engine)
 
 `npm run validate` (and the in-app **Run validation suite** button) run four
-benchmark tests and print the actual numbers:
+self-consistency tests and print the actual numbers:
 
 | Test | Check | Result |
 |---|---|---|
@@ -59,16 +64,76 @@ benchmark tests and print the actual numbers:
 The headless runner and the browser button share `src/suite.ts`, so they report
 identical numbers.
 
+## Verification against published analytic benchmarks (LA-13511)
+
+The tests above are self-consistency checks. The **external** check is a headless
+benchmark harness (`src/bench/`, run with `npm run bench`) that reproduces cases
+from the standard analytic criticality benchmark set:
+
+> S. Sood, R. A. Forster, D. K. Parsons, *Analytical Benchmark Test Set for
+> Criticality Code Verification*, LANL report **LA-13511-MS** (1999),
+> Section A "One-Energy Group Isotropic Scattering".
+
+That section is itself **one energy group with isotropic scattering**, which is
+exactly the model this code implements — so the benchmarks apply directly, with no
+tuning. Cross-sections come from Tables 5 (Pu-239) and 12 (U-235); the analytic
+critical dimensions from Tables 6, 7 and 13. At each published critical dimension
+`k_eff` must equal 1, so the error is reported as a **reactivity bias in pcm**
+(1 pcm = 10⁻⁵ in k):
+
+| case (LA-13511 id) | geometry | analytic r_c (cm) | k @ r_c | bias (pcm) |
+|---|---|---|---|---|
+| `PUa-1-0-SL` | slab (half-thickness) | 1.853722 | 0.999579 ± 0.000636 | **−42 ± 64** |
+| `Pub-1-0-SL` | slab (half-thickness) | 2.256751 | 1.000568 ± 0.000507 | **+57 ± 51** |
+| `Pub-1-0-CY` | infinite cylinder (radius) | 4.279960 | 0.999616 ± 0.000465 | **−38 ± 46** |
+| `Ua-1-0-SL` | slab (half-thickness) | 2.872934 | 1.000037 ± 0.000538 | **+4 ± 54** |
+| `Ua-1-0-CY` | infinite cylinder (radius) | 5.284935 | 0.999646 ± 0.000511 | **−35 ± 51** |
+
+Worst case **57 pcm**; mean bias **−11 ± 24 pcm** (−0.45σ) — no detectable
+systematic error. Two further studies back the statistics:
+
+- **1/√N convergence** — the standard error of `k_eff` vs neutrons-per-generation
+  fits a log-log slope of **−0.488** (ideal −0.5, R² = 0.9986): the Monte-Carlo
+  signature.
+- **Shannon entropy of the fission source** — climbs from a point source and
+  plateaus, which is what justifies the number of discarded inactive generations
+  (standard OpenMC/MCNP practice).
+
+`npm run report` regenerates [`verification/REPORT.md`](verification/REPORT.md)
+and its SVG figures from scratch; seeds are fixed, so the numbers are reproducible.
+
+> **Verification, not validation.** These are checks against *analytic theory* for
+> the one-group model implemented here. They are **not** a comparison against
+> measured critical assemblies (Godiva, Jezebel) — those are fast-spectrum,
+> continuous-energy, 3-D systems that a one-group code cannot reproduce and must
+> not be tuned to match. That work is scoped as future phases in the report.
+
 ## Stack & layout
 
 - **TypeScript + Vite.** MC loop in `src/worker.ts`; UI renders on the main thread.
+
+**Core engine**
+
 - `src/rng.ts` — mulberry32 seeded RNG.
 - `src/materials.ts` — material model + derived cross-sections + `k_inf`.
 - `src/geometry.ts` — 2D material grid, per-edge boundaries, majorant.
 - `src/transport.ts` — delta-tracking single-neutron transport + track-length tally.
 - `src/keff.ts` — power iteration (`runKEigenvalue`) and free-running mode (`runFreeRunning`).
-- `src/suite.ts` — the three validation tests as structured results.
+- `src/kinetics.ts` — 0-D point kinetics (RK4) + inhour-equation root.
+- `src/suite.ts` — the four self-test results, shared by console and browser.
+
+**Browser app**
+
 - `src/main.ts` — geometry editor, controls, flux heatmap, live k_eff plot.
+- `src/worker.ts` / `src/protocol.ts` — the Web Worker and its typed message protocol.
+
+**Benchmark harness** (headless, Node — this is where LA-13511 lives)
+
+- `src/bench/benchmarks.ts` — LA-13511 cross-sections + analytic critical dimensions, each citing its source table.
+- `src/bench/onegroup.ts` — analytic-geometry transport (bare slab / infinite cylinder, 3-D isotropic directions) as the benchmarks define them.
+- `src/bench/search.ts` — critical-size bisection; converts the `k` uncertainty into a dimension uncertainty via `dk/dd`.
+- `src/bench/verify.ts`, `studies.ts`, `svgplot.ts`, `report.ts` — pcm comparison, 1/√N and entropy studies, figures, report generator.
+- `verification/` — the generated report, SVG figures and raw JSON data.
 
 UI: left = paintable material grid (fuel / moderator / reflector / control / void)
 with per-edge boundary toggles and presets; center = flux heatmap + neutron
@@ -77,19 +142,36 @@ the validation suite.
 
 ## Running it
 
-This workspace has no system Node — a portable Node v22 lives at
-`../Obsidian/.tools/node-v22.14.0-win-x64`. Prepend it to `PATH` first.
+Requires Node 20+.
 
-```powershell
-$env:PATH = "C:\Users\User\Desktop\Obsidian\.tools\node-v22.14.0-win-x64;$env:PATH"
+```bash
 npm install
-npm run validate   # headless physics validation (console)
-npm run typecheck  # tsc --noEmit
 npm run dev        # dev server at http://localhost:5173
+npm run validate   # the four self-tests (console)
+npm run bench      # LA-13511 benchmark table with pcm biases
+npm run report     # regenerate verification/REPORT.md + SVG figures
+npm run typecheck  # tsc --noEmit
 npm run build      # production build to dist/
 ```
 
+<details>
+<summary>Note for the original dev machine (no system Node)</summary>
+
+A portable Node v22 lives at `../Obsidian/.tools/node-v22.14.0-win-x64`; prepend
+it to `PATH` before the commands above:
+
+```powershell
+$env:PATH = "C:\Users\User\Desktop\Obsidian\.tools\node-v22.14.0-win-x64;$env:PATH"
+```
+</details>
+
+Pushes to `main` are built and deployed to GitHub Pages by
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
 ## Scope
 
-One energy group, constant macroscopic cross-sections per material.
-Continuous-energy / ENDF is intentionally out of scope for this MVP.
+One energy group, constant macroscopic cross-sections per material — which is
+precisely the model the LA-13511 Section A benchmarks are defined for.
+Continuous-energy / ENDF is intentionally out of scope for this MVP; it is a
+prerequisite (together with 3-D geometry and an OpenMC cross-check) for any
+future comparison against measured fast assemblies, as set out in the report.
