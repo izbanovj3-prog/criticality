@@ -22,11 +22,14 @@ export interface Site {
 }
 
 // Distance along one axis to the next grid line (internal cell edge or domain
-// edge), used to walk the flux tally cell by cell.
-function tToNextGrid(pos: number, dir: number, cell: number): number {
+// edge), used to walk the flux tally cell by cell. Must always return a
+// STRICTLY POSITIVE distance, or the walk in depositTrack cannot advance.
+// Exported so the regression test can assert that invariant directly.
+export function tToNextGrid(pos: number, dir: number, cell: number): number {
   if (dir === 0) return Infinity;
   if (dir > 0) {
-    const next = (Math.floor(pos / cell) + 1) * cell;
+    let next = (Math.floor(pos / cell) + 1) * cell;
+    if (next <= pos + EPS) next += cell; // already on a line -> step to the next
     return (next - pos) / dir;
   }
   let prev = Math.floor(pos / cell) * cell;
@@ -53,6 +56,16 @@ function depositTrack(
     const tx = tToNextGrid(x, dirX, g.dx);
     const ty = tToNextGrid(y, dirY, g.dy);
     const step = Math.min(rem, tx, ty);
+    // The walk must always advance. A non-positive step means a distance-to-line
+    // came back as ~0 (neutron sitting exactly on a grid line), which would spin
+    // this loop forever — in the Web Worker that is a silent hang with no error.
+    // Fail loudly instead of hanging.
+    if (!(step > 0)) {
+      throw new Error(
+        `depositTrack: non-advancing step ${step} at x=${x} y=${y} ` +
+          `dir=(${dirX},${dirY}) dx=${g.dx} dy=${g.dy} tx=${tx} ty=${ty} rem=${rem}`,
+      );
+    }
     const ix = clampCell(Math.floor((x + dirX * step * 0.5) / g.dx), g.nx);
     const iy = clampCell(Math.floor((y + dirY * step * 0.5) / g.dy), g.ny);
     tally[iy * g.nx + ix] += step;
