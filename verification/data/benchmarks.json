@@ -1,0 +1,99 @@
+{
+  "engine": "benchmark harness (src/bench/onegroup.ts): 3D isotropic directions, analytic geometry",
+  "reference": "LA-13511-MS (1999), analytic critical dimensions: k_eff = 1 exactly",
+  "stats": {
+    "N": 30000,
+    "inactive": 60,
+    "active": 240
+  },
+  "passPcm": 300,
+  "rows": [
+    {
+      "id": "PUa-1-0-SL",
+      "problem": 2,
+      "geometry": "slab",
+      "material": "Pu-239(a)",
+      "rcCm": 1.853722,
+      "rcMfp": 0.605055,
+      "kAtRc": 0.999578611111111,
+      "kErr": 0.000635586860103232,
+      "biasPcm": -42.13888888889849,
+      "biasErrPcm": 63.55868601032319,
+      "dMc": 1.854851968566894,
+      "dMcErr": 0.0017043476759461178,
+      "slopePcmPerCm": 37292.0894646924,
+      "pass": true
+    },
+    {
+      "id": "Pub-1-0-SL",
+      "problem": 6,
+      "geometry": "slab",
+      "material": "Pu-239(b)",
+      "rcCm": 2.256751,
+      "rcMfp": 0.73660355,
+      "kAtRc": 1.000568055555555,
+      "kErr": 0.0005071370675231238,
+      "biasPcm": 56.80555555549471,
+      "biasErrPcm": 50.713706752312376,
+      "dMc": 2.2546955247544838,
+      "dMcErr": 0.0018350453193948782,
+      "slopePcmPerCm": 27636.214875083115,
+      "pass": true
+    },
+    {
+      "id": "Pub-1-0-CY",
+      "problem": 7,
+      "geometry": "cylinder",
+      "material": "Pu-239(b)",
+      "rcCm": 4.27996,
+      "rcMfp": 1.396979,
+      "kAtRc": 0.9996156944444443,
+      "kErr": 0.0004649066856107912,
+      "biasPcm": -38.430555555568624,
+      "biasErrPcm": 46.49066856107912,
+      "dMc": 4.282173620688238,
+      "dMcErr": 0.0026778875363384245,
+      "slopePcmPerCm": 17360.948856219537,
+      "pass": true
+    },
+    {
+      "id": "Ua-1-0-SL",
+      "problem": 12,
+      "geometry": "slab",
+      "material": "U-235(a)",
+      "rcCm": 2.872934,
+      "rcMfp": 0.93772556,
+      "kAtRc": 1.0000365277777772,
+      "kErr": 0.0005376254821621373,
+      "biasPcm": 3.652777777718441,
+      "biasErrPcm": 53.76254821621373,
+      "dMc": 2.8727634487930684,
+      "dMcErr": 0.002510217714834531,
+      "slopePcmPerCm": 21417.48418812257,
+      "pass": true
+    },
+    {
+      "id": "Ua-1-0-CY",
+      "problem": 13,
+      "geometry": "cylinder",
+      "material": "U-235(a)",
+      "rcCm": 5.284935,
+      "rcMfp": 1.72500292,
+      "kAtRc": 0.9996458333333335,
+      "kErr": 0.000511347036071024,
+      "biasPcm": -35.416666666654436,
+      "biasErrPcm": 51.134703607102395,
+      "dMc": 5.2872487753026,
+      "dMcErr": 0.003340636639396026,
+      "slopePcmPerCm": 15306.873846760944,
+      "pass": true
+    }
+  ],
+  "summary": {
+    "meanBiasPcm": -11.10555555558168,
+    "meanBiasErrPcm": 23.898232894389004,
+    "worstAbsPcm": 56.80555555549471,
+    "maxAbsZ": 1.1201223336510413,
+    "allPass": true
+  }
+}
