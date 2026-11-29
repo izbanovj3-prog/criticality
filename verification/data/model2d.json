@@ -1,0 +1,58 @@
+{
+  "engine": "browser engine (src/transport.ts, src/keff.ts): 2D in-plane directions",
+  "geometry": "bare slab: vacuum left/right, reflective top/bottom",
+  "stats": {
+    "bisect": {
+      "N": 6000,
+      "inactive": 30,
+      "active": 40
+    },
+    "final": {
+      "N": 20000,
+      "inactive": 30,
+      "active": 200
+    },
+    "bisectSteps": 12
+  },
+  "rows": [
+    {
+      "id": "PUa-1-0-SL",
+      "material": "Pu-239(a)",
+      "rcCm": 1.853722,
+      "kAtRc": 0.8154510000000001,
+      "kAtRcErr": 0.0007225843450272032,
+      "aStarCm": 2.448230439212523,
+      "aStarErrCm": 0.0026431361007811707,
+      "ratio": 1.3207106778753894,
+      "ratioErr": 0.0014258535534352888,
+      "kAtAStar": 1.0004765,
+      "kAtAStarErr": 0.0007380969954031212
+    },
+    {
+      "id": "Pub-1-0-SL",
+      "material": "Pu-239(b)",
+      "rcCm": 2.256751,
+      "kAtRc": 0.8263697500000005,
+      "kAtRcErr": 0.0006603483260721048,
+      "aStarCm": 2.9491415794860227,
+      "aStarErrCm": 0.003048687283222373,
+      "ratio": 1.3068085843258839,
+      "ratioErr": 0.001350918769160786,
+      "kAtAStar": 0.9990572499999995,
+      "kAtAStarErr": 0.0006932951866025984
+    },
+    {
+      "id": "Ua-1-0-SL",
+      "material": "U-235(a)",
+      "rcCm": 2.872934,
+      "kAtRc": 0.8260854999999997,
+      "kAtRcErr": 0.0006399975060802539,
+      "aStarCm": 3.725949120452803,
+      "aStarErrCm": 0.004004801337293174,
+      "ratio": 1.2969142766429034,
+      "ratioErr": 0.0013939761015370259,
+      "kAtAStar": 0.9993304999999993,
+      "kAtAStarErr": 0.0007405514370416969
+    }
+  ]
+}
