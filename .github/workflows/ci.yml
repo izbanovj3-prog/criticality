@@ -1,0 +1,41 @@
+name: CI
+
+# Runs on every push and pull request (any branch).
+#  - test:      type check, the 4 self-consistency checks, the regression checks, build.
+#  - reproduce: re-runs every verification script and fails if any committed
+#               number in verification/ differs. The web page reads those files,
+#               so this guarantees the page shows what the scripts produce.
+#               (REPORT.md is excluded only because it contains the generation date.)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run report
+      - run: npm run model2d
+      - name: Committed verification numbers must match a fresh run
+        run: git diff --exit-code -- verification/data verification/convergence.svg verification/entropy.svg
