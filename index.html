@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CRITICALITY — 2D Monte Carlo neutron transport</title>
+    <meta name="description" content="A browser-based one-group Monte Carlo neutron transport code that computes k-effective, by Zhanbolat Izbanov, with its verification and limitations." />
     <style>
       :root {
         --graphite: #0e1116;
@@ -13,9 +14,10 @@
         --cherenkov: #3fd0ff;
         --amber: #ffb300;
         --text: #c9d4e0;
-        --muted: #6b7c8f;
+        --muted: #8696a8;
         --pass: #4fd18b;
         --fail: #ff6b6b;
+        --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; }
@@ -25,9 +27,25 @@
         font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         padding: 16px;
       }
-      h1 { font-size: 14px; letter-spacing: 2px; font-weight: 600; margin: 0 0 12px; }
+      a { color: var(--cherenkov); }
+      code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+
+      /* ---- header ---- */
+      header.top { margin-bottom: 14px; }
+      h1 { font-size: 14px; letter-spacing: 2px; font-weight: 600; margin: 0 0 6px; }
       h1 b { color: var(--cherenkov); }
       h1 small { color: var(--muted); letter-spacing: 0; font-weight: 400; }
+      .by { font: 14px/1.5 var(--sans); margin: 0 0 6px; color: var(--text); }
+      .by b { font-weight: 600; }
+      .lede { font: 15px/1.5 var(--sans); margin: 0 0 8px; max-width: 920px; }
+      .glance { font: 13px/1.5 var(--sans); color: var(--muted); margin: 0; max-width: 920px; }
+      .glance b { color: var(--text); font-weight: 600; }
+      .glance a { white-space: nowrap; }
+
+      /* ---- simulator ---- */
+      .simhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+      .simhead h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text); margin: 0; }
+      .simhead span { font: 12px var(--sans); color: var(--muted); }
       .bar {
         display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
         background: var(--panel); border: 1px solid var(--border);
@@ -40,7 +58,6 @@
         border-radius: 5px; padding: 6px 8px; font: inherit; width: 92px;
       }
       select { width: auto; }
-      .spacer { flex: 1; }
       button {
         background: var(--panel2); border: 1px solid var(--border); color: var(--text);
         border-radius: 5px; padding: 8px 16px; font: inherit; cursor: pointer;
@@ -48,10 +65,28 @@
       button#run { border-color: var(--cherenkov); color: var(--cherenkov); }
       button#stop { border-color: var(--amber); color: var(--amber); }
       button:disabled { opacity: 0.4; cursor: default; }
+      .kbox { display: flex; flex-direction: column; gap: 2px; min-width: 210px; margin-left: auto; }
+      .kbox span { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+      .kbox b { font-size: 20px; font-weight: 600; color: var(--amber); }
+      .kbox .status { margin: 0; font-size: 11px; color: var(--muted); }
+
       .grid3 { display: grid; grid-template-columns: 380px 1fr 1fr; gap: 14px; align-items: start; }
-      @media (max-width: 1100px) { .grid3 { grid-template-columns: 1fr; } }
-      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+      /* Narrower screens: two columns (editor beside the k_eff plot), flux below,
+         so the Run button and the k_eff result share the first screen. */
+      @media (max-width: 1100px) {
+        .grid3 { grid-template-columns: 1fr 1fr; }
+        .card.c-plot { order: 2; }
+        .card.c-heat { order: 3; }
+      }
+      @media (max-width: 640px) {
+        .grid3 { grid-template-columns: 1fr; }
+        .card.c-plot { order: 1; }
+        .card.c-edit { order: 2; }
+        .kbox { margin-left: 0; }
+      }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-width: 0; }
       .card h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
+      .card h2 em { font-style: normal; color: var(--cherenkov); text-transform: none; letter-spacing: 0; }
       canvas { width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; background: var(--graphite); display: block; }
       #plot { image-rendering: auto; }
 
@@ -66,7 +101,7 @@
       .swatch span { color: var(--muted); }
       .swatch.active span { color: var(--text); }
 
-      .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
       .row label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
       .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
 
@@ -82,7 +117,6 @@
       .ro { display: flex; flex-direction: column; gap: 2px; }
       .ro span { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
       .ro b { font-size: 15px; font-weight: 600; }
-      .ro b.k { color: var(--amber); }
       .status { margin-top: 12px; color: var(--muted); font-size: 12px; }
       hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
       .hidden { display: none !important; }
@@ -95,7 +129,32 @@
       .kinbar input { width: 76px; }
       button#runKin { border-color: var(--amber); color: var(--amber); }
 
-      #suite .test { border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; margin-bottom: 8px; }
+      /* ---- prose sections ---- */
+      section.doc {
+        max-width: 960px; margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--border);
+        font: 15px/1.6 var(--sans);
+      }
+      section.doc h2 { font-size: 20px; margin: 0 0 4px; color: #e6edf3; }
+      section.doc .sub { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+      section.doc h3 { font-size: 16px; margin: 22px 0 6px; color: #e6edf3; }
+      section.doc p { margin: 0 0 10px; }
+      section.doc ul, section.doc ol { margin: 0 0 10px; padding-left: 22px; }
+      section.doc li { margin-bottom: 8px; }
+      section.doc li b { color: #e6edf3; }
+      .callout { border-left: 3px solid var(--amber); background: var(--panel); padding: 10px 14px; border-radius: 0 6px 6px 0; }
+      .callout.blue { border-left-color: var(--cherenkov); }
+      .tablewrap { overflow-x: auto; margin: 6px 0 10px; }
+      table.data { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+      table.data th, table.data td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+      table.data th { color: var(--muted); font-weight: 600; font-size: 12px; vertical-align: bottom; }
+      table.data th:first-child, table.data td:first-child,
+      table.data th.l, table.data td.l { text-align: left; }
+      table.data td { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+      table.data td:first-child { color: #e6edf3; }
+      .small { font-size: 13px; color: var(--muted); }
+      .cite { font-size: 13px; color: var(--muted); }
+
+      #suite .test { border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; margin-bottom: 8px; font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
       #suite .test .head { display: flex; align-items: center; gap: 8px; }
       #suite .tag { font-weight: 700; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
       #suite .tag.pass { background: rgba(79,209,139,0.15); color: var(--pass); }
@@ -103,24 +162,58 @@
       #suite .name { color: var(--text); }
       #suite .summary { color: var(--muted); font-size: 11px; margin: 4px 0 0; }
       #suite pre { margin: 6px 0 0; color: var(--muted); font-size: 11px; white-space: pre-wrap; line-height: 1.45; }
+      button#validate { margin: 4px 0 12px; }
     </style>
   </head>
   <body>
-    <h1><b>CRITICALITY</b> &nbsp;<small>2D one-group Monte Carlo neutron transport · k-eigenvalue · delta-tracking</small></h1>
+    <header class="top">
+      <h1><b>CRITICALITY</b> &nbsp;<small>2D one-group Monte Carlo neutron transport · k-eigenvalue · delta-tracking</small></h1>
+      <p class="by">
+        by <b>Zhanbolat Izbanov</b> ·
+        <a href="https://github.com/izbanovj3-prog/criticality">source code</a> ·
+        <a href="https://github.com/izbanovj3-prog/criticality/blob/main/verification/REPORT.md">verification report</a>
+      </p>
+      <p class="lede">
+        <b>k-effective</b> is the average number of neutrons that one generation of neutrons
+        produces in the next: below 1 a chain reaction dies out, at exactly 1 it sustains
+        itself, and above 1 it grows, so it is the number that decides whether an arrangement
+        of nuclear fuel is safe or can run a reactor.
+      </p>
+      <p class="glance">
+        <b>Verified:</b> a separate 3D benchmark harness reproduces
+        <span data-f="bench.count"></span> published analytic criticality benchmarks
+        (mean difference <span data-f="bench.mean"></span> pcm).
+        <b>Not verified:</b> the interactive 2D simulator below. It is a teaching model with
+        made-up materials, checked only by self-consistency tests.
+        <a href="#verification">Verification</a> ·
+        <a href="#limitations">Limitations</a> ·
+        <a href="#how">How it works</a> ·
+        <a href="#selfchecks">Self-consistency checks</a>
+      </p>
+    </header>
+
+    <div class="simhead">
+      <h2>Interactive simulator</h2>
+      <span>browser engine · 2D · illustrative materials. Press Run to compute k_eff for the geometry shown.</span>
+    </div>
 
     <div class="bar">
       <div class="field"><label>N / gen</label><input id="inN" type="number" value="5000" min="100" step="500" /></div>
       <div class="field"><label>inactive</label><input id="inInactive" type="number" value="30" min="0" /></div>
       <div class="field"><label>active</label><input id="inActive" type="number" value="120" min="1" /></div>
       <div class="field"><label>seed</label><input id="inSeed" type="number" value="12345" min="1" /></div>
-      <div class="spacer"></div>
       <button id="run">▶ Run</button>
       <button id="stop" disabled>■ Stop</button>
+      <div class="kbox">
+        <span>k_eff (mean ± std error)</span>
+        <b id="readK">—</b>
+        <div class="status" id="readStatus">ready</div>
+      </div>
     </div>
 
     <div class="grid3">
-      <!-- LEFT: geometry editor -->
-      <div class="card">
+      <!-- geometry editor -->
+      <div class="card c-edit">
         <h2>Geometry — paint to edit</h2>
         <div class="palette" id="palette"></div>
         <div class="row">
@@ -142,8 +235,8 @@
         <div class="hint">Click / drag to paint the selected material. Toggle each edge between reflective and vacuum.</div>
       </div>
 
-      <!-- CENTER: flux heatmap + neutron count -->
-      <div class="card">
+      <!-- flux heatmap + neutron count -->
+      <div class="card c-heat">
         <h2>Flux heatmap (track-length estimator)</h2>
         <canvas id="heat" width="360" height="360"></canvas>
         <div class="legend"><span>low</span><div class="bar2"></div><span>high</span></div>
@@ -153,17 +246,13 @@
         </div>
       </div>
 
-      <!-- RIGHT: convergence + validation -->
-      <div class="card">
+      <!-- k_eff convergence (+ transient panel) -->
+      <div class="card c-plot">
         <h2>k_eff convergence — running mean ± std error</h2>
         <canvas id="plot" width="360" height="240"></canvas>
-        <div class="readouts">
-          <div class="ro"><span>k_eff (mean ± SE)</span><b class="k" id="readK">—</b></div>
-        </div>
-        <div class="status" id="readStatus">ready</div>
         <div id="kinPanel" class="hidden">
           <hr />
-          <h2>Transient — point kinetics n(t)/n₀ (0-D)</h2>
+          <h2>Transient — point kinetics n(t)/n₀ (0-D, illustrative)</h2>
           <div class="kinbar">
             <div class="field"><label>Δρ step (pcm)</label><input id="inDrho" type="number" value="100" step="50" /></div>
             <div class="field"><label>time (s)</label><input id="inKinTime" type="number" value="60" min="1" /></div>
@@ -179,16 +268,13 @@
           </div>
           <div class="status" id="kinStatus">run Static first to compute k_eff</div>
         </div>
-        <hr />
-        <button id="validate">⤳ Run validation suite</button>
-        <div id="suite"></div>
       </div>
     </div>
 
     <div class="grid2">
       <!-- Shannon entropy of the fission source, live -->
       <div class="card">
-        <h2>Source convergence — Shannon entropy (live)</h2>
+        <h2>Source convergence — Shannon entropy <em>(live, browser engine)</em></h2>
         <canvas id="entPlot" width="560" height="240"></canvas>
         <div class="diag">
           <span>H = <b id="readH">—</b></span>
@@ -206,7 +292,7 @@
 
       <!-- 1/sqrt(N) convergence of the k_eff uncertainty, live -->
       <div class="card">
-        <h2>Statistical convergence — σ(k_eff) vs active generations (log–log)</h2>
+        <h2>Statistical convergence — σ(k_eff) vs active generations (log–log) <em>(live, browser engine)</em></h2>
         <canvas id="convPlot" width="560" height="240"></canvas>
         <div class="diag">
           <span>σ now <b id="readSigma">—</b></span>
@@ -222,12 +308,200 @@
           source, so σ falls slightly slower than 1/√m there. The fit therefore uses a
           fixed asymptotic window (the most recent half of the points, floor m = 10),
           shown as the blue line and marked by the vertical tick; the window in use is
-          printed next to the slope. The independent-run measurement in
-          <code>verification/REPORT.md</code> (separate runs at different N) gives −0.488.
+          printed next to the slope. This live slope comes from <b>one run of the 2D browser
+          engine</b>. The verified slope of <b data-f="conv.slope"></b> is a different
+          measurement: <span data-f="conv.n"></span> independent runs of the <b>3D benchmark
+          harness</b> at different N (see <a href="#verification">Verification</a>).
         </div>
       </div>
     </div>
 
+    <!-- ===================================================================== -->
+    <section class="doc" id="verification">
+      <h2>Verification</h2>
+      <p class="sub">Does the code solve its equations correctly? Checked against exact published answers.</p>
+
+      <p class="callout">
+        <b>Which code these numbers test.</b> Everything in this section except the last table
+        comes from the <b>benchmark harness</b> (<code>src/bench/onegroup.ts</code>). It is a separate,
+        headless program that uses the same algorithm as the simulator above, but it moves
+        neutrons in 3D and uses exact shapes, as the benchmarks require. <b>These results do not
+        verify the browser simulator.</b> The last table shows how far the simulator's 2D model is
+        from them.
+      </p>
+
+      <h3>Analytic criticality benchmarks</h3>
+      <p>
+        Each case is a bare slab or an infinitely long cylinder made of a single fissile material,
+        at exactly the size where the exact solution of the one-group transport equation gives
+        k_eff = 1. The reference value is therefore exactly 1, and any difference is either a
+        mistake in the code or statistical noise. 1 pcm = 0.00001 in k.
+      </p>
+      <div class="tablewrap">
+        <table class="data" id="benchTable">
+          <thead>
+            <tr>
+              <th>Case</th><th class="l">Shape</th><th>Critical size (cm)</th><th>Reference k</th>
+              <th>Computed k</th><th>Uncertainty (1σ)</th><th>Difference (pcm)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>
+        Mean difference <b data-f="bench.mean"></b> pcm (standard error of the mean of the five
+        independent runs). The largest single difference is <span data-f="bench.worst"></span> pcm,
+        and every case lies within <span data-f="bench.maxz"></span>σ of the reference, which is
+        what statistical noise alone would produce. The pass threshold is
+        <span data-f="bench.pass"></span> pcm and all cases pass. Each case used
+        <span data-f="bench.stats"></span>. Critical size means the half-thickness for a slab
+        and the radius for a cylinder.
+      </p>
+
+      <h3>Statistical behaviour</h3>
+      <p>
+        A Monte Carlo answer's uncertainty should shrink as 1/√N, where N is the number of neutrons
+        simulated, which is a slope of −0.5 on a log–log plot. For the
+        <span data-f="conv.case"></span> case, <span data-f="conv.n"></span> independent runs of the
+        <b>benchmark harness (3D)</b> with N = <span data-f="conv.range"></span> neutrons per generation
+        give a fitted slope of <b data-f="conv.slope"></b> (R² = <span data-f="conv.r2"></span>).
+        The verification report also shows that the fission source settles before averaging begins
+        (Shannon entropy).
+      </p>
+
+      <h3>2D model error of the browser simulator</h3>
+      <p>
+        The browser engine moves neutrons only within the plane of the screen. To measure what that
+        costs, the engine was run unchanged on the same benchmark slabs. At the true 3D critical
+        size it gives k well below 1, and it needs a thicker slab before it becomes critical:
+      </p>
+      <div class="tablewrap">
+        <table class="data" id="m2dTable">
+          <thead>
+            <tr>
+              <th>Case</th><th>3D critical half-thickness (cm)</th><th>Browser k at that size</th>
+              <th>Browser critical half-thickness (cm)</th><th>Ratio (browser / 3D)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>
+        So the simulator's sizes are those of a 2D world, not the real one. This follows from the
+        2D model itself, not from a bug: when every flight lies in the plane, neutrons cross the
+        slab more directly on average, so more of them escape. As an independent check, rerunning
+        the browser engine with a new random seed at its own critical size gives k =
+        <span data-f="m2d.checks"></span>. Cylinders are not included, because the browser draws
+        shapes on a square grid, so a circle would be a staircase and its result would mix two
+        separate errors.
+      </p>
+      <p class="small">
+        Reproduce: <code>npm run report</code> (benchmarks, statistics) and
+        <code>npm run model2d</code> (2D model error). The page reads the files these scripts write
+        (<code>verification/data/*.json</code>), so it cannot show a number they did not produce.
+        Full method in the <a href="https://github.com/izbanovj3-prog/criticality/blob/main/verification/REPORT.md">verification report</a>.
+      </p>
+      <p class="cite">
+        Benchmark reference: S. Sood, R. A. Forster and D. K. Parsons, <i>Analytical Benchmark Test
+        Set for Criticality Code Verification</i>, report LA-13511-MS, Los Alamos National
+        Laboratory (1999), Section A: one-energy-group, isotropic scattering.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="doc" id="limitations">
+      <h2>Limitations</h2>
+      <p class="sub">What this code does not do, and what its numbers should not be used for.</p>
+      <ul>
+        <li><b>Two dimensions (simulator).</b> The browser engine moves neutrons only in a plane,
+          whereas real neutrons move in 3D. Its critical slabs come out
+          <span data-f="m2d.range"></span> times thicker than the true 3D answer (table above).</li>
+        <li><b>One energy group (both engines).</b> Every neutron has the same speed, and each
+          material has one fixed set of cross sections (interaction probabilities). Real neutrons are
+          born fast and slow down, and their cross sections change strongly with energy.</li>
+        <li><b>Made-up materials (simulator).</b> The fuel, moderator, reflector and control-rod
+          materials in the simulator were chosen to show the behaviour clearly. They are not data for
+          any real substance, so the k_eff it shows is not that of any real reactor.</li>
+        <li><b>Staircase geometry (simulator).</b> Shapes are painted on a square grid, so curved
+          surfaces are only approximated.</li>
+        <li><b>The benchmarks test the harness, not the simulator.</b> The two share the algorithm,
+          the random-number generator and the cross-section formulas, but not the transport loop,
+          the geometry or the direction sampling. The simulator itself is checked only by the
+          self-consistency checks below and by regression checks.</li>
+        <li><b>Verification, not validation.</b> The code is compared with exact solutions of the
+          same simplified equations, not with measured experiments. Matching a real critical
+          experiment would need energy-dependent nuclear data and full 3D geometry first.</li>
+        <li><b>A narrow benchmark set.</b> Only five bare, single-material cases, each run once with
+          one random seed. Spheres, reflected and multi-material benchmarks are not done.</li>
+        <li><b>Isotropic scattering (both engines).</b> After a collision every direction is equally
+          likely. Real scattering favours some directions over others.</li>
+        <li><b>Uncertainties are slightly optimistic.</b> The error bar treats successive generations
+          as independent. In reality each generation starts from the previous one's fission sites,
+          so they are correlated and the true uncertainty is somewhat larger.</li>
+        <li><b>The transient mode is illustrative.</b> It is a 0-D point-kinetics model with fixed
+          delayed-neutron data for uranium-235 (thermal fission) and a fixed prompt generation time
+          of <span data-f="kin.lambda"></span> s. Only the starting reactivity comes from the
+          simulation. There is no temperature feedback, so it cannot show how a real reactor
+          limits itself.</li>
+        <li><b>The live convergence slope is not the verified one.</b> The simulator's live slope fits
+          one run against the number of generations. The verified slope comes from independent runs
+          of the 3D harness.</li>
+      </ul>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="doc" id="how">
+      <h2>How it works</h2>
+      <p class="sub">Both engines use the same two ideas.</p>
+      <h3>Power iteration: finding k_eff generation by generation</h3>
+      <p>
+        Start N neutrons at random points in the fuel and follow each one until it is absorbed or
+        escapes, recording where fissions happen and how many new neutrons they release. The ratio
+        of new neutrons to starting neutrons is that generation's k. The fission sites become the
+        starting points of the next generation, resampled back to N neutrons so the population
+        neither explodes nor dies out. The first generations are thrown away while the neutrons
+        spread into their natural distribution (the Shannon entropy plot shows when that has
+        happened). k_eff is the average over the remaining generations, and its uncertainty is the
+        standard error of that average.
+      </p>
+      <h3>Delta-tracking: crossing materials without tracking boundaries</h3>
+      <p>
+        To follow a neutron through several materials you would normally have to compute where its
+        path crosses every boundary. Delta-tracking avoids this. It pretends the whole domain is
+        filled with the most strongly interacting material present and samples each flight distance
+        from that. At the landing point the collision is real with probability (actual cross section
+        here) / (largest cross section). Otherwise it is a "virtual" collision and the neutron
+        continues unchanged. This gives exactly the right statistics with no boundary calculations.
+        The harness checks it by raising the assumed maximum and confirming that k does not change
+        (<code>src/bench/step1.ts</code>).
+      </p>
+      <p>
+        At a real collision the neutron scatters, is captured or causes fission, in proportion to the
+        material's cross sections. A fission releases ν neutrons on average. The flux heatmap adds up
+        the path length that neutrons travel through each cell (a track-length estimator). The whole
+        simulation runs in a background Web Worker so the page stays responsive, and a seeded
+        random-number generator makes every run exactly repeatable.
+      </p>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="doc" id="selfchecks">
+      <h2>Self-consistency checks (browser engine)</h2>
+      <p class="sub">Built-in tests of the simulator itself. These are <b>not</b> the benchmark verification above.</p>
+      <p>
+        These four checks run the browser engine on cases where the right behaviour is known
+        without a benchmark. With nothing able to escape, k must equal the simple formula
+        k∞ = νΣ<sub>f</sub>/Σ<sub>a</sub>. With open edges, k must rise toward k∞ as the system
+        grows. Without renormalisation, a population with k &lt; 1 must die out and one with
+        k &gt; 1 must grow. The kinetics solver must match the inhour equation. A code can pass all
+        four and still be wrong in subtler ways, which is why the separate benchmark verification
+        exists. The same checks run headless with <code>npm run validate</code>.
+      </p>
+      <button id="validate">⤳ Run self-consistency checks</button>
+      <div id="suite"></div>
+    </section>
+
     <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/page.ts"></script>
   </body>
 </html>

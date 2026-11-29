@@ -2,7 +2,7 @@
 
 **One-group Monte Carlo neutron transport (k-eigenvalue): verification against analytic criticality benchmarks**
 
-Generated: 2026-06-16  ·  Solver: delta-tracking (Woodcock) one-speed Monte Carlo with k-eigenvalue power iteration  ·  Seeded RNG: mulberry32 (results reproducible)
+Generated: 2026-11-29  ·  Solver: delta-tracking (Woodcock) one-speed Monte Carlo with k-eigenvalue power iteration  ·  Seeded RNG: mulberry32 (results reproducible)
 
 ---
 
@@ -13,7 +13,7 @@ published *analytic* one-group criticality benchmark set of Sood, Forster & Pars
 (LA-13511-MS, 1999). For five bare, homogeneous, isotropic-scattering cases (slab and
 infinite cylinder, Pu-239 and U-235), the Monte Carlo k-effective at each published critical
 dimension agrees with the analytic value (k = 1) to within **57 pcm** worst-case,
-with a mean bias of -11 pcm — statistically consistent with zero.
+with a mean bias of -11 ± 24 pcm — statistically consistent with zero.
 The statistical behaviour is confirmed to follow the Monte-Carlo 1/√N law
 (fitted log-log slope -0.488, ideal −0.5), and source convergence is
 demonstrated via the Shannon entropy of the fission source.
@@ -22,12 +22,20 @@ demonstrated via the Shannon entropy of the fission source.
 > for the one-group model the code implements. They are **not** a comparison to measured
 > critical assemblies (e.g. Godiva, Jezebel), which are fast-spectrum, continuous-energy, 3-D
 > systems a one-group code cannot and should not be tuned to reproduce. That validation is
-> scoped as future work (§6).
+> scoped as future work (§7).
+
+> **Which code is verified.** Every number in this report comes from the headless
+> *benchmark harness* (`src/bench/onegroup.ts`), which moves neutrons in 3-D as the
+> benchmarks require. The interactive *browser engine* (`src/transport.ts`, `src/keff.ts`)
+> shares the algorithm, random-number generator and cross-section formulas, but moves
+> neutrons only in the 2-D plane, so **these results do not verify the browser engine**.
+> Its 2-D model error is measured separately by `npm run model2d`.
 
 ---
 
 ## 1. Method
 
+- **Code:** the benchmark harness `src/bench/onegroup.ts` (not the browser engine).
 - **Transport:** delta-tracking (Woodcock) on the majorant cross section; for a single
   homogeneous material this reduces to analog free flight, and the majorant-invariance was
   checked explicitly (varying the majorant by 2.5× changes k by <0.5 σ).
@@ -66,14 +74,19 @@ obtained from k(r_c) and the local slope dk/dd. Reactivity bias in pcm (1 pcm = 
 | `Ua-1-0-SL` | slab (half-thick.) | 2.872934 | 2.87276 ± 0.00251 | 1.000037 ± 0.000538 | +4 ± 54 | **PASS** |
 | `Ua-1-0-CY` | inf. cylinder (radius) | 5.284935 | 5.28725 ± 0.00334 | 0.999646 ± 0.000511 | -35 ± 51 | **PASS** |
 
-**Worst-case bias 57 pcm; mean bias -11 pcm**, within the few-hundred-pcm
-acceptance and statistically consistent with zero systematic error. (Spheres PUb-1-0-SP and
+**Worst-case bias 57 pcm; mean bias -11 ± 24 pcm**
+(standard error of the mean of five independent runs). Every case lies within
+1.1σ of k = 1, well inside the 300-pcm acceptance, and the mean is
+statistically consistent with zero systematic error. (Spheres PUb-1-0-SP and
 Ua-1-0-SP require 3-D spherical geometry and are deferred to §6.)
 
 ## 3. Statistical convergence (1/√N)
 
 The standard error of k_eff vs neutrons-per-generation N, on log-log axes, for case
-`Ua-1-0-SL` (200 active generations):
+`Ua-1-0-SL` (200 active generations), from 8 independent runs of the
+**benchmark harness** (3-D directions, analytic slab) at N = 250 … 32000.
+(The live slope shown in the browser is a different measurement: one run of the 2-D browser
+engine, fitted against the number of active generations.)
 
 ![k_eff standard error vs N](convergence.svg)
 
@@ -137,8 +150,10 @@ those assemblies would require tuning cross sections and would be scientifically
 Deterministic mulberry32 seeds make every number above reproducible. Regenerate with:
 
 ```
-npm run report      # this report + figures
-npm run validate    # the in-engine 3-test suite
+npm run report      # this report + figures + verification/data/{benchmarks,convergence,entropy,confidence}.json
+npm run model2d     # 2-D model error of the browser engine -> verification/data/model2d.json
+npm run validate    # the 4 self-consistency checks of the browser engine
+npm run regress     # regression checks (zero-length tally step)
 npx tsx src/bench/step3.ts   # benchmark table only
 npx tsx src/bench/step4.ts   # statistical studies only
 ```

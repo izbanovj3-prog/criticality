@@ -1,13 +1,15 @@
-// Headless validation runner. Run with:  npm run validate
+// Headless runner for the browser engine's four SELF-CONSISTENCY checks.
+// Run with:  npm run validate
 // Uses the shared suite (src/suite.ts) so the console and the in-browser
-// "Run validation suite" button report identical numbers.
+// "Run self-consistency checks" button report identical numbers.
+// These are not the LA-13511 benchmark verification (that is src/bench/).
 
 import { runSuite } from "./suite.js";
 
 const RULE = "=".repeat(66);
 
 function main(): void {
-  console.log("\nCRITICALITY — validation suite\n");
+  console.log("\nCRITICALITY — self-consistency checks (browser engine)\n");
   const results = runSuite();
   for (const r of results) {
     console.log(RULE);
