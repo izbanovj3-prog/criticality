@@ -103,6 +103,9 @@
 
       .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
       .row label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+      /* Keep each label on the same line as its dropdown when the row wraps. */
+      .row .pair { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+      .row .pair select { min-width: 0; max-width: 100%; }
       .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
 
       .edges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
@@ -217,18 +220,22 @@
         <h2>Geometry — paint to edit</h2>
         <div class="palette" id="palette"></div>
         <div class="row">
-          <label>preset</label>
-          <select id="preset">
-            <option value="reflected">Reflected core</option>
-            <option value="bare">Bare core (leaky)</option>
-            <option value="infinite">Infinite medium</option>
-            <option value="control">Control rod inserted</option>
-          </select>
-          <label>mode</label>
-          <select id="mode">
-            <option value="static">Static (k_eff)</option>
-            <option value="transient">Transient (kinetics)</option>
-          </select>
+          <span class="pair">
+            <label for="preset">preset</label>
+            <select id="preset">
+              <option value="reflected">Reflected core</option>
+              <option value="bare">Bare core (leaky)</option>
+              <option value="infinite">Infinite medium</option>
+              <option value="control">Control rod inserted</option>
+            </select>
+          </span>
+          <span class="pair">
+            <label for="mode">mode</label>
+            <select id="mode">
+              <option value="static">Static (k_eff)</option>
+              <option value="transient">Transient (kinetics)</option>
+            </select>
+          </span>
         </div>
         <canvas id="editor" width="360" height="360"></canvas>
         <div class="edges" id="edges"></div>
