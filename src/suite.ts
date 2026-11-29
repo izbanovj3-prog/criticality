@@ -1,5 +1,6 @@
-// Validation suite as structured results (no console / no process), so the SAME
-// tests run both headless (validate.ts) and in-browser via the worker.
+// Self-consistency checks of the browser engine, as structured results (no
+// console / no process), so the SAME tests run both headless (validate.ts) and
+// in-browser via the worker.
 
 import type { Material } from "./materials.js";
 import { kInf } from "./materials.js";

@@ -838,7 +838,7 @@ function startKinetics() {
   kinStatus.textContent = `integrating point kinetics… ρ = ${fmtRho(rhoTot)}`;
 }
 
-// ---- validation suite -------------------------------------------------------
+// ---- self-consistency checks (browser engine; NOT the benchmark verification)
 function tagHtml(pass: boolean) {
   return `<span class="tag ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"}</span>`;
 }
@@ -858,12 +858,12 @@ function appendTest(r: TestResult) {
 function startValidation() {
   setBusy(true);
   suiteEl.innerHTML = "";
-  readStatus.textContent = "running validation suite (4 tests)…";
+  readStatus.textContent = "running self-consistency checks (4 tests)…";
   newWorker((m) => {
     if (m.type === "suiteTest") {
       appendTest(m.result);
     } else if (m.type === "suiteDone") {
-      readStatus.textContent = m.allPass ? "validation: ALL TESTS PASSED ✓" : "validation: SOME TESTS FAILED ✗";
+      readStatus.textContent = m.allPass ? "self-consistency checks: all passed ✓" : "self-consistency checks: SOME FAILED ✗";
       setBusy(false);
     }
   }).postMessage({ type: "validate" } satisfies ToWorker);
